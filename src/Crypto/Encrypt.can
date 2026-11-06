@@ -67,6 +67,7 @@ and RSA-OAEP for asymmetric encryption.
 
 
 import Bytes exposing (Bytes)
+import Bytes.Encode
 import Crypto exposing (Error)
 import Crypto.Hash exposing (HashAlgorithm(..))
 import Task exposing (Task)
@@ -131,7 +132,8 @@ type RsaPrivateKey
 
 {-| Encrypted data that includes the PBKDF2 salt for password-based encryption.
 
-  - `ciphertext`: The encrypted content.
+  - `ciphertext`: The encrypted content followed by the 16-byte AES-GCM
+    authentication tag (the Web Crypto layout).
   - `iv`: The initialization vector.
   - `salt`: The PBKDF2 salt (16 bytes).
   - `iterations`: The number of PBKDF2 iterations used.
@@ -297,7 +299,7 @@ encryptWithPassword password plaintext =
                 |> Task.andThen (\key ->
                     encryptAesGcm key plaintext Nothing
                         |> Task.map (\encData ->
-                            { ciphertext = encData.ciphertext
+                            { ciphertext = withTag encData
                             , iv = encData.iv
                             , salt = salt
                             , iterations = iterations
@@ -305,6 +307,20 @@ encryptWithPassword password plaintext =
                         )
                 )
         )
+
+
+{-| The ciphertext with its authentication tag appended, so that decryption
+can verify it.
+-}
+withTag : EncryptedData -> Bytes
+withTag encData =
+    case encData.tag of
+        Just tag ->
+            Bytes.Encode.encode
+                (Bytes.Encode.sequence [ Bytes.Encode.bytes encData.ciphertext, Bytes.Encode.bytes tag ])
+
+        Nothing ->
+            encData.ciphertext
 
 
 {-| Decrypt data that was encrypted with a password.

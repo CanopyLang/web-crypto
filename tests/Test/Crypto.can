@@ -555,7 +555,7 @@ hashOperationTests =
                 |> Task.map
                     (\hex ->
                         Expect.equal
-                            "ba7816bf8f01cfea414140de5dae2ec73b00361bbef0469740715a7bfdd2e9e4"
+                            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
                             hex
                     )
             )
@@ -943,14 +943,14 @@ keyOperationTests =
         ]
 
 
-{-| Construct a Task that succeeds with Bytes decoded from a hex string.
-Fails the test if the hex string is malformed.
+{-| Run `f` on the Bytes decoded from a hex literal. A malformed literal fails
+the task with `InvalidData`, which the test reports through `cryptoError`.
 -}
-requireHexTask : String -> (Bytes -> Task TestError Expectation) -> Task TestError Expectation
+requireHexTask : String -> (Bytes -> Task Error a) -> Task Error a
 requireHexTask hex f =
     case Bytes.fromHex hex of
         Nothing ->
-            Task.fail (TestException ("Invalid hex literal in test: " ++ hex))
+            Task.fail (InvalidData ("Invalid hex literal in test: " ++ hex))
 
         Just b ->
             f b
